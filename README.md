@@ -1,8 +1,11 @@
 # Conexão PET – aplicativo de apoio ao programa de extensão da Univali
 
-Protótipo de aplicativo móvel feito em React Native para o **Conexão PET**, programa institucional
-de extensão da Univali voltado ao bem-estar animal, à adoção responsável e ao atendimento de
-animais em situação de risco.
+Protótipo de aplicativo móvel feito em **Kotlin Multiplatform com Compose Multiplatform** para o
+**Conexão PET**, programa institucional de extensão da Univali voltado ao bem-estar animal, à adoção
+responsável e ao atendimento de animais em situação de risco.
+
+O mesmo código Kotlin gera o app para **Android** e **iOS** (desenvolvimento híbrido), e também
+roda no computador.
 
 Trabalho 3 da disciplina **Programação para Dispositivos Móveis** (Prof. Fernando Concatto),
 Universidade do Vale do Itajaí – Univali, 2026.
@@ -21,11 +24,12 @@ Repositório: https://github.com/Angelo-Requenha/Mobile_m3-conexao_pet
 
 | Item | Versão / uso |
 |---|---|
-| React Native | 0.88 |
-| Expo SDK | 58 |
-| Expo Router | navegação por arquivos (`src/app/`) com abas e pilha |
-| React Context + `useState` | estado global em memória |
-| Linguagem | JavaScript |
+| Kotlin | 2.4.10 (Kotlin Multiplatform) |
+| Compose Multiplatform | 1.11.1 – interface declarativa compartilhada entre Android, iOS e desktop |
+| Material 3 | barra superior e caixas de diálogo |
+| Estado | classe `EstadoApp` com `mutableStateOf`, compartilhada por `CompositionLocal` |
+| Android | minSdk 26, targetSdk 37, Android Gradle Plugin 9.1.1 |
+| Gradle | 9.6.1 (wrapper incluído) |
 
 O protótipo **não tem back-end**. Todos os dados ficam em memória e voltam ao estado inicial
 quando o app é fechado. Os animais, ocorrências, lares e parceiros são fictícios, apenas para
@@ -33,21 +37,52 @@ demonstração.
 
 ## Como executar
 
-Pré-requisitos: [Node.js](https://nodejs.org/) (versão LTS) e o app **Expo Go** no celular
-(Android ou iOS).
+### Android (Android Studio)
+
+1. Instale o [Android Studio](https://developer.android.com/studio) (versão recente) e o plugin
+   **Kotlin Multiplatform**, se o Android Studio pedir.
+2. Clone o repositório e abra a pasta `conexao-pet` no Android Studio (**File → Open**).
+3. Espere o Gradle sincronizar (na primeira vez ele baixa as dependências).
+4. Escolha a configuração **androidApp**, selecione um emulador ou celular com depuração USB e
+   clique em **Run ▶**.
 
 ```bash
 git clone https://github.com/Angelo-Requenha/Mobile_m3-conexao_pet.git
-cd Mobile_m3-conexao_pet/conexao-pet
-npm install
-npx expo start
 ```
 
-- **No celular:** leia o QR Code que aparece no terminal com o Expo Go. O celular e o computador
-  precisam estar na mesma rede Wi-Fi.
-- **No navegador:** `npx expo start --web`.
-- **No emulador Android:** com o emulador do Android Studio aberto, pressione `a` no terminal do
-  `npx expo start`.
+Pela linha de comando, dentro de `conexao-pet/`:
+
+```bash
+./gradlew :androidApp:assembleDebug   # gera androidApp/build/outputs/apk/debug/androidApp-debug.apk
+./gradlew :androidApp:installDebug    # instala no celular/emulador conectado
+```
+
+### iOS (precisa de um Mac com Xcode)
+
+Abra `conexao-pet/iosApp/iosApp.xcodeproj` no Xcode e clique em **Run**. O Xcode chama o Gradle
+para compilar o código Kotlin como o framework `Shared`.
+
+### Computador (Windows, macOS ou Linux)
+
+```bash
+./gradlew :desktopApp:run
+```
+
+Abre o app em uma janela do tamanho de um celular. É a forma mais rápida de testar sem emulador.
+
+### Testes
+
+```bash
+./gradlew :shared:jvmTest
+```
+
+Roda 13 testes: 8 das regras de negócio (adoção, resgates, lares e doações) e 5 de interface,
+que abrem o app e clicam nas telas como um usuário faria.
+
+> **Aviso para Windows:** se o caminho da pasta tiver caracteres especiais (por exemplo, um nome
+> de usuário com símbolos), o `gradlew` do terminal e as tarefas `run`/`jvmTest` podem falhar ao
+> iniciar o Java. Nesse caso, use o Android Studio ou copie o projeto para uma pasta simples,
+> como `C:\projetos\conexao-pet`.
 
 ## Funcionalidades
 
@@ -78,27 +113,31 @@ O app tem 4 abas e 13 telas.
 
 ## Estrutura do repositório
 
-- `conexao-pet/` – código-fonte do aplicativo (projeto Expo)
+- `conexao-pet/` – código-fonte do aplicativo (projeto Kotlin Multiplatform)
 - `relatorio/` – relatório do trabalho em PDF e capturas das telas
 
 Dentro de `conexao-pet/`:
 
 ```text
-src/
-├── app/                      # telas (cada arquivo é uma rota do Expo Router)
-│   ├── _layout.js            # pilha principal + provedor de estado
-│   ├── (tabs)/               # abas: index (Início), adocao, resgate, rede
-│   ├── animal/[id].js        # ficha do animal
-│   ├── adotar/[id].js        # formulário de adoção
-│   ├── cadastrar-animal.js
-│   ├── solicitacoes.js
-│   ├── nova-ocorrencia.js
-│   ├── ocorrencia/[id].js
-│   └── cadastrar-lar.js
-├── components/ui.js          # componentes reutilizáveis (Card, Botao, Campo, Selo…)
-├── context/AppContext.js     # estado global em memória e regras de negócio
-├── data/dadosIniciais.js     # dados fictícios de demonstração
-└── theme.js                  # cores e estilos compartilhados
+shared/                          # código comum (Android, iOS e desktop)
+└── src/
+    ├── commonMain/kotlin/br/univali/conexaopet/
+    │   ├── App.kt               # raiz do app: tema, barras superior e de abas, diálogos
+    │   ├── Plataforma.kt        # funções que cada plataforma implementa (expect)
+    │   ├── navegacao/           # destinos (telas), abas e pilha de navegação
+    │   ├── estado/EstadoApp.kt  # estado global em memória e regras de negócio
+    │   ├── dados/               # modelos (data classes) e dados fictícios
+    │   ├── tema/Cores.kt        # cores do app
+    │   ├── ui/Componentes.kt    # componentes reutilizáveis (Card, Botao, Campo, Selo…)
+    │   └── telas/               # as 11 telas (Inicio, Adocao, DetalheAnimal, Rede…)
+    ├── androidMain/             # implementação Android (data, botão voltar)
+    ├── iosMain/                 # implementação iOS e MainViewController
+    ├── jvmMain/                 # implementação desktop
+    ├── commonTest/              # testes das regras de negócio
+    └── jvmTest/                 # testes de interface
+androidApp/                      # app Android (MainActivity, ícone, manifesto)
+iosApp/                          # projeto Xcode do app iOS
+desktopApp/                      # janela desktop e gerador das capturas de tela
 ```
 
 ## Sobre o Conexão PET
